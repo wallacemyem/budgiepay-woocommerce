@@ -55,7 +55,7 @@ class WC_Gateway_BudgiePay extends WC_Payment_Gateway {
 				'type'        => 'password',
 				'description' => sprintf(
 					/* translators: %s: webhook URL */
-					__( 'In the dashboard, add a webhook endpoint with this URL and the payment events, then paste its signing secret here: %s', 'budgiepay' ),
+					__( 'In the dashboard, add a webhook endpoint with this URL and the payment events, then paste its signing secret here (while rotating, both secrets, comma-separated): %s', 'budgiepay' ),
 					'<code>' . esc_html( rest_url( 'budgiepay/v1/webhook' ) ) . '</code>'
 				),
 			),
@@ -225,9 +225,36 @@ class WC_Gateway_BudgiePay extends WC_Payment_Gateway {
 		}
 	}
 
-	/** Move the order to match a payment's state. Safe to call repeatedly. */
+	/**
+	 * After a verified webhook: fetch the payment and apply its current state,
+	 * so an older event arriving after a newer one changes nothing. If the API
+	 * cannot be reached, the event's own copy is applied instead (still only
+	 * moving the order forward).
+	 */
+	public function process_webhook( WC_Order $order, array $event_payment ) {
+		$id = $order->get_meta( '_budgiepay_payment_id' );
+		try {
+			$api     = new BudgiePay_Api( $this->get_option( 'api_key' ) );
+			$payment = $api->get_payment( $id );
+		} catch ( Exception $e ) {
+			wc_get_logger()->warning( 'BudgiePay webhook: could not fetch the payment, using the event: ' . $e->getMessage(), array( 'source' => 'budgiepay' ) );
+			$payment = $event_payment;
+		}
+		$this->apply_payment( $order, $payment );
+	}
+
+	/** Paid and not waiting on anything: no later event may move it back. */
+	public static function is_paid_order( WC_Order $order ) {
+		return ! $order->needs_payment() && ! $order->has_status( array( 'on-hold', 'cancelled', 'failed' ) );
+	}
+
+	/** Move the order to match a payment's state. Safe to call repeatedly; only moves forward. */
 	public function apply_payment( WC_Order $order, array $payment ) {
 		if ( $order->get_meta( '_budgiepay_payment_id' ) !== $payment['id'] ) {
+			return;
+		}
+		// A paid order never goes back to unpaid, on hold or cancelled.
+		if ( self::is_paid_order( $order ) && ! BudgiePay_Api::is_final( $payment ) ) {
 			return;
 		}
 		$status   = (string) $payment['status'];

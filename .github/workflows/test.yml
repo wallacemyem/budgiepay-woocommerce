@@ -13,3 +13,4 @@ jobs:
           php-version: ${{ matrix.php }}
       - run: for f in budgiepay.php includes/*.php; do php -l "$f"; done
       - run: node --check assets/checkout-blocks.js && node --check assets/thankyou.js
+      - run: php tests/run.php

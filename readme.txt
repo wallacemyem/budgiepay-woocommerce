@@ -4,7 +4,7 @@ Tags: woocommerce, usdt, usdc, stablecoin, crypto payments
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: MIT
 
 Accept USDT and USDC in WooCommerce. Orders are marked paid only once the transfer is final on-chain.
@@ -31,6 +31,11 @@ USD (and USDT/USDC). Stablecoins are charged 1:1 with no exchange rate.
 No. It only creates and reads payment requests. API keys cannot request withdrawals.
 
 == Changelog ==
+
+= 0.2.0 =
+* Webhooks answer at once; the order is updated in the background from the payment's current state, fetched from the API.
+* A paid order is never moved back to on-hold or cancelled by a late or repeated event.
+* Secret rotation: the webhook secret setting accepts several secrets, comma-separated ("new,old").
 
 = 0.1.0 =
 * First release.

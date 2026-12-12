@@ -91,29 +91,50 @@ class BudgiePay_Api {
 
 	/**
 	 * Verify Budgie-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>.
+	 * Every v1 signature in the header is checked against every secret (one
+	 * secret, or several while rotating), and one match is enough.
 	 *
+	 * @param string|string[] $secret
 	 * @return array the decoded event
 	 */
 	public static function verify_webhook( $raw_body, $header, $secret, $tolerance = 300, $now = null ) {
 		if ( empty( $header ) ) {
 			throw new Exception( 'Missing Budgie-Signature header' );
 		}
-		$parts = array();
+		$secrets = array_values( array_filter( (array) $secret, 'strlen' ) );
+		if ( empty( $secrets ) ) {
+			throw new Exception( 'No webhook secret configured' );
+		}
+		$t          = null;
+		$signatures = array();
 		foreach ( explode( ',', $header ) as $part ) {
 			$kv = explode( '=', $part, 2 );
-			if ( 2 === count( $kv ) ) {
-				$parts[ trim( $kv[0] ) ] = trim( $kv[1] );
+			if ( 2 !== count( $kv ) ) {
+				continue;
+			}
+			$key   = trim( $kv[0] );
+			$value = trim( $kv[1] );
+			if ( 't' === $key ) {
+				$t = $value;
+			} elseif ( 'v1' === $key && '' !== $value ) {
+				$signatures[] = strtolower( $value );
 			}
 		}
-		if ( ! isset( $parts['t'], $parts['v1'] ) || ! ctype_digit( $parts['t'] ) ) {
+		if ( null === $t || ! ctype_digit( $t ) || empty( $signatures ) ) {
 			throw new Exception( 'Malformed Budgie-Signature header' );
 		}
-		$t = (int) $parts['t'];
+		$t = (int) $t;
 		if ( abs( ( null === $now ? time() : $now ) - $t ) > $tolerance ) {
 			throw new Exception( 'Webhook timestamp outside the tolerance' );
 		}
-		$expected = hash_hmac( 'sha256', $t . '.' . $raw_body, $secret );
-		if ( ! hash_equals( $expected, strtolower( $parts['v1'] ) ) ) {
+		$matched = false;
+		foreach ( $secrets as $key ) {
+			$expected = hash_hmac( 'sha256', $t . '.' . $raw_body, $key );
+			foreach ( $signatures as $v1 ) {
+				$matched = hash_equals( $expected, $v1 ) || $matched;
+			}
+		}
+		if ( ! $matched ) {
 			throw new Exception( 'Webhook signature does not match' );
 		}
 		$event = json_decode( $raw_body, true );

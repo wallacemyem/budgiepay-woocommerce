@@ -3,7 +3,7 @@
  * Plugin Name:       BudgiePay for WooCommerce
  * Plugin URI:        https://budgiepay.online/developers
  * Description:       Accept USDT and USDC on TRON, BNB Smart Chain, Polygon and more. Orders are marked paid only once the transfer is final on-chain.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            BudgiePay
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BUDGIEPAY_VERSION', '0.1.0' );
+define( 'BUDGIEPAY_VERSION', '0.2.0' );
 define( 'BUDGIEPAY_FILE', __FILE__ );
 define( 'BUDGIEPAY_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BUDGIEPAY_URL', plugin_dir_url( __FILE__ ) );
@@ -107,11 +107,13 @@ function budgiepay_handle_webhook( WP_REST_Request $request ) {
 	if ( ! $gateway || '' === $gateway->get_option( 'webhook_secret' ) ) {
 		return new WP_REST_Response( array( 'error' => 'not configured' ), 500 );
 	}
+	// Several secrets, comma-separated, while rotating: "new,old".
+	$secrets = array_values( array_filter( array_map( 'trim', explode( ',', (string) $gateway->get_option( 'webhook_secret' ) ) ), 'strlen' ) );
 	try {
 		$event = BudgiePay_Api::verify_webhook(
 			$request->get_body(),
 			$request->get_header( 'budgie_signature' ),
-			$gateway->get_option( 'webhook_secret' )
+			$secrets
 		);
 	} catch ( Exception $e ) {
 		return new WP_REST_Response( array( 'error' => $e->getMessage() ), 400 );
@@ -119,11 +121,31 @@ function budgiepay_handle_webhook( WP_REST_Request $request ) {
 	if ( 0 === strpos( (string) $event['type'], 'payment.' ) && ! empty( $event['data']['id'] ) ) {
 		$order = $gateway->find_order( $event['data']['id'] );
 		if ( $order ) {
-			$gateway->apply_payment( $order, $event['data'] );
+			// Answer at once and update the order in the background: marking an
+			// order paid sends emails and runs other plugins, which can be slow
+			// enough on shared hosting to time out and cause a redelivery.
+			// Only what the fallback needs: Action Scheduler limits the size of its arguments.
+			$keep = array_intersect_key( $event['data'], array_flip( array( 'id', 'status', 'amount_received', 'decimals', 'symbol' ) ) );
+			$args = array( 'order_id' => $order->get_id(), 'payment' => $keep );
+			if ( function_exists( 'as_enqueue_async_action' ) ) {
+				as_enqueue_async_action( 'budgiepay_process_webhook', $args, 'budgiepay' );
+			} else {
+				budgiepay_process_webhook( $args['order_id'], $args['payment'] );
+			}
 		}
 	}
 	return new WP_REST_Response( null, 200 );
 }
+
+/** Background half of the webhook (Action Scheduler, bundled with WooCommerce). */
+function budgiepay_process_webhook( $order_id, $payment ) {
+	$gateway = budgiepay_gateway();
+	$order   = wc_get_order( absint( $order_id ) );
+	if ( $gateway && $order && is_array( $payment ) ) {
+		$gateway->process_webhook( $order, $payment );
+	}
+}
+add_action( 'budgiepay_process_webhook', 'budgiepay_process_webhook', 10, 2 );
 
 function budgiepay_order_status( WP_REST_Request $request ) {
 	$order = wc_get_order( absint( $request->get_param( 'order_id' ) ) );
