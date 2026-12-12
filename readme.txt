@@ -1,0 +1,36 @@
+=== BudgiePay for WooCommerce ===
+Contributors: budgiepay
+Tags: woocommerce, usdt, usdc, stablecoin, crypto payments
+Requires at least: 6.2
+Tested up to: 6.9
+Requires PHP: 7.4
+Stable tag: 0.1.0
+License: MIT
+
+Accept USDT and USDC in WooCommerce. Orders are marked paid only once the transfer is final on-chain.
+
+== Description ==
+
+Adds a BudgiePay payment method to WooCommerce. Customers choose USDT on TRON, USDT on BNB Smart Chain or USDC on Polygon (plus additional networks your business has turned on), and pay on a hosted page with the exact amount and a QR code.
+
+Orders move to processing only when the payment is paid or overpaid, the final states. Underpaid orders go on hold and expired payments cancel the order. Works with the block checkout and HPOS.
+
+== Installation ==
+
+1. Upload the plugin zip under Plugins > Add New > Upload Plugin and activate it.
+2. Go to WooCommerce > Settings > Payments > BudgiePay (USDT, USDC).
+3. Paste an API key with payments:read and payments:write from the BudgiePay dashboard.
+4. Add a webhook endpoint in the dashboard with the URL shown in the settings and paste its signing secret.
+
+== Frequently Asked Questions ==
+
+= Which store currencies work? =
+USD (and USDT/USDC). Stablecoins are charged 1:1 with no exchange rate.
+
+= Can the plugin send money out of my account? =
+No. It only creates and reads payment requests. API keys cannot request withdrawals.
+
+== Changelog ==
+
+= 0.1.0 =
+* First release.
