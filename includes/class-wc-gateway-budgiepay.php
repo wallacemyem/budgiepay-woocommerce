@@ -48,7 +48,7 @@ class WC_Gateway_BudgiePay extends WC_Payment_Gateway {
 			'api_key'        => array(
 				'title'       => __( 'API key', 'budgiepay' ),
 				'type'        => 'password',
-				'description' => __( 'Create one in the BudgiePay dashboard under API keys & webhooks with the payments:read and payments:write scopes.', 'budgiepay' ),
+				'description' => __( 'Create one in the BudgiePay dashboard under API keys & webhooks with the payments:read and payments:write scopes. To test your store without real money, use a Demo key (bk_test_): its payment page has buttons to mark the payment paid or expired.', 'budgiepay' ),
 			),
 			'webhook_secret' => array(
 				'title'       => __( 'Webhook signing secret', 'budgiepay' ),
@@ -273,6 +273,9 @@ class WC_Gateway_BudgiePay extends WC_Payment_Gateway {
 				$order->add_order_note( sprintf( __( 'Stablecoin payment final on-chain. Received %s.', 'budgiepay' ), $received ) );
 				if ( 'overpaid' === $status ) {
 					$order->add_order_note( __( 'The customer paid more than the order total.', 'budgiepay' ) );
+				}
+				if ( isset( $payment['livemode'] ) && false === $payment['livemode'] ) {
+					$order->add_order_note( __( 'Demo payment: no real money was received. Do not ship this order.', 'budgiepay' ) );
 				}
 				$order->payment_complete( $payment['id'] );
 			}

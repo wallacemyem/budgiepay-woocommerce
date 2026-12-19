@@ -82,6 +82,13 @@ $gw->apply_payment( $o, $p( 'overpaid' ) );
 check( 'processing' === $o->status, 'a final payment still completes an order on hold' );
 
 $o = new WC_Order( 'pending', 'pi_1' );
+$gw->apply_payment( $o, array( 'livemode' => false ) + $p( 'paid' ) );
+check( 'processing' === $o->status && in_array( 'Demo payment: no real money was received. Do not ship this order.', $o->notes, true ), 'a demo payment completes the order with a demo note' );
+$o = new WC_Order( 'pending', 'pi_1' );
+$gw->apply_payment( $o, array( 'livemode' => true ) + $p( 'paid' ) );
+check( 1 === count( $o->notes ), 'a live payment gets no demo note' );
+
+$o = new WC_Order( 'pending', 'pi_1' );
 $gw->apply_payment( $o, $p( 'expired' ) );
 check( 'cancelled' === $o->status, 'expired cancels an unpaid order' );
 

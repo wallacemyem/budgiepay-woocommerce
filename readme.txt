@@ -4,7 +4,7 @@ Tags: woocommerce, usdt, usdc, stablecoin, crypto payments
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: MIT
 
 Accept USDT and USDC in WooCommerce. Orders are marked paid only once the transfer is final on-chain.
@@ -24,6 +24,9 @@ Orders move to processing only when the payment is paid or overpaid, the final s
 
 == Frequently Asked Questions ==
 
+= Can I test without real money? =
+Yes. Paste a Demo key (it starts with bk_test_) from the dashboard. Its payment page has buttons to mark the payment paid, overpaid or expired, and your orders move exactly as they would for a real payment. Demo orders get a note saying no real money was received. Swap in a Live key when you are ready.
+
 = Which store currencies work? =
 USD (and USDT/USDC). Stablecoins are charged 1:1 with no exchange rate.
 
@@ -31,6 +34,9 @@ USD (and USDT/USDC). Stablecoins are charged 1:1 with no exchange rate.
 No. It only creates and reads payment requests. API keys cannot request withdrawals.
 
 == Changelog ==
+
+= 0.3.0 =
+* Demo keys: test the whole checkout without real money. Orders paid in demo get a note saying so.
 
 = 0.2.0 =
 * Webhooks answer at once; the order is updated in the background from the payment's current state, fetched from the API.
