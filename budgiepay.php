@@ -3,7 +3,7 @@
  * Plugin Name:       BudgiePay for WooCommerce
  * Plugin URI:        https://budgiepay.online/developers
  * Description:       Accept USDT and USDC on TRON, BNB Smart Chain, Polygon and more. Orders are marked paid only once the transfer is final on-chain.
- * Version:           0.3.0
+ * Version:           0.3.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            BudgiePay
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BUDGIEPAY_VERSION', '0.3.0' );
+define( 'BUDGIEPAY_VERSION', '0.3.1' );
 define( 'BUDGIEPAY_FILE', __FILE__ );
 define( 'BUDGIEPAY_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BUDGIEPAY_URL', plugin_dir_url( __FILE__ ) );
@@ -134,7 +134,8 @@ function budgiepay_handle_webhook( WP_REST_Request $request ) {
 			}
 		}
 	}
-	return new WP_REST_Response( null, 200 );
+	// BudgiePay counts a delivery only with a JSON reply.
+	return new WP_REST_Response( array( 'received' => true ), 200 );
 }
 
 /** Background half of the webhook (Action Scheduler, bundled with WooCommerce). */
